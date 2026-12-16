@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Valuation Lab | Bridger Cheney</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/lux/bootstrap.min.css">
+  <style>
+    body { background: #f5f6f8; color: #222; }
+    .navbar-brand { letter-spacing: 0.08em; font-weight: 700; }
+    .big-number { font-size: 2.6rem; font-weight: 800; color: #1b2a41; }
+    .range-val { font-weight: 700; color: #1b2a41; }
+    #sens td, #sens th { text-align: center; font-size: 0.9rem; }
+    #sens td.hit { outline: 3px solid #1b2a41; font-weight: 800; }
+    canvas { width: 100%; height: 280px; background: #fff; border-radius: 6px; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+  <div class="container">
+    <a class="navbar-brand" href="index.html">BRIDGER CHENEY</a>
+    <div class="navbar-nav ms-auto flex-row gap-3">
+      <a class="nav-link" href="index.html">Home</a>
+      <a class="nav-link" href="resume.html">R&eacute;sum&eacute;</a>
+      <a class="nav-link" href="scratch.html">Outdoors</a>
+      <a class="nav-link active" href="app.html">Valuation Lab</a>
+    </div>
+  </div>
+</nav>
+
+<main class="container my-4">
+  <h1 class="fw-bold">Valuation Lab</h1>
+  <p class="lead">A five-year discounted cash flow (DCF) simulator. I built it with AI help after my PE/VC case competition, where I defended a DCF-based pitch. Move the sliders and watch the value per share change.</p>
+  <p class="text-muted"><small>All numbers here are hypothetical and for learning only. This is not investment advice.</small></p>
+
+  <div class="mb-3">
+    <span class="me-2">Scenario presets:</span>
+    <button class="btn btn-sm btn-outline-primary" data-preset="cons">Conservative</button>
+    <button class="btn btn-sm btn-outline-primary" data-preset="base">Base</button>
+    <button class="btn btn-sm btn-outline-primary" data-preset="aggr">Aggressive</button>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card shadow-sm"><div class="card-body">
+        <div class="mb-3">
+          <label for="fcf" class="form-label">Current free cash flow ($B): <span class="range-val" id="fcfV"></span></label>
+          <input type="range" class="form-range" id="fcf" min="1" max="100" step="1">
+        </div>
+        <div class="mb-3">
+          <label for="g" class="form-label">Growth rate, years 1&ndash;5: <span class="range-val" id="gV"></span></label>
+          <input type="range" class="form-range" id="g" min="0" max="60" step="1">
+        </div>
+        <div class="mb-3">
+          <label for="tg" class="form-label">Terminal growth rate: <span class="range-val" id="tgV"></span></label>
+          <input type="range" class="form-range" id="tg" min="0" max="5" step="0.5">
+        </div>
+        <div class="mb-3">
+          <label for="r" class="form-label">Discount rate (WACC): <span class="range-val" id="rV"></span></label>
+          <input type="range" class="form-range" id="r" min="6" max="16" step="0.5">
+        </div>
+        <div class="mb-3">
+          <label for="debt" class="form-label">Net debt ($B, negative = net cash): <span class="range-val" id="debtV"></span></label>
+          <input type="range" class="form-range" id="debt" min="-50" max="100" step="1">
+        </div>
+        <div class="mb-0">
+          <label for="sh" class="form-label">Shares outstanding (billions): <span class="range-val" id="shV"></span></label>
+          <input type="range" class="form-range" id="sh" min="0.5" max="30" step="0.5">
+        </div>
+      </div></div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card shadow-sm mb-4"><div class="card-body text-center">
+        <div class="text-muted">Estimated value per share</div>
+        <div class="big-number" id="ps">&mdash;</div>
+        <div class="row mt-3">
+          <div class="col"><div class="text-muted small">Enterprise value</div><div class="fw-bold" id="ev">&mdash;</div></div>
+          <div class="col"><div class="text-muted small">Equity value</div><div class="fw-bold" id="eq">&mdash;</div></div>
+          <div class="col"><div class="text-muted small">Terminal value share</div><div class="fw-bold" id="tvs">&mdash;</div></div>
+        </div>
+        <div class="alert alert-warning mt-3 mb-0 d-none" id="warn"></div>
+      </div></div>
+
+      <div class="card shadow-sm"><div class="card-body">
+        <h2 class="h6">Present value of each cash flow ($B)</h2>
+        <canvas id="chart" width="700" height="280"></canvas>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mt-4"><div class="card-body">
+    <h2 class="h5">Sensitivity: value per share</h2>
+    <p class="small text-muted">Rows are discount rates and columns are terminal growth rates. Green cells are above your current estimate, and red cells are below. The outlined cell is your current setting.</p>
+    <div class="table-responsive"><table class="table table-bordered mb-0" id="sens"></table></div>
+  </div></div>
+
+  <p class="mt-4"><a href="index.html">&larr; Home</a> &middot; <a href="scratch.html">Outdoors page</a> &middot; <a href="resume.html">R&eacute;sum&eacute;</a></p>
+</main>
+
+<script>
+(function () {
+  var presets = {
+    cons: { fcf: 20, g: 8,  tg: 2,   r: 11,   debt: 10, sh: 5 },
+    base: { fcf: 30, g: 18, tg: 3,   r: 10,   debt: 0,  sh: 5 },
+    aggr: { fcf: 30, g: 35, tg: 3.5, r: 9.5,  debt: -10, sh: 5 }
+  };
+  var ids = ['fcf', 'g', 'tg', 'r', 'debt', 'sh'];
+  var fmt = {
+    fcf: function (v) { return '$' + v + 'B'; },
+    g: function (v) { return v + '%'; },
+    tg: function (v) { return v + '%'; },
+    r: function (v) { return v + '%'; },
+    debt: function (v) { return '$' + v + 'B'; },
+    sh: function (v) { return v + 'B'; }
+  };
+  var el = {};
+  ids.forEach(function (id) { el[id] = document.getElementById(id); });
+
+  function dcf(p, rate, tgr) {
+    var pvs = [], f = p.fcf, pvSum = 0;
+    for (var t = 1; t <= 5; t++) {
+      f = f * (1 + p.g / 100);
+      var pv = f / Math.pow(1 + rate / 100, t);
+      pvs.push(pv);
+      pvSum += pv;
+    }
+    var tv = f * (1 + tgr / 100) / ((rate - tgr) / 100);
+    var pvTv = tv / Math.pow(1 + rate / 100, 5);
+    var ev = pvSum + pvTv;
+    var eq = ev - p.debt;
+    return { pvs: pvs, pvTv: pvTv, ev: ev, eq: eq, ps: eq / p.sh };
+  }
+
+  function read() {
+    var p = {};
+    ids.forEach(function (id) { p[id] = parseFloat(el[id].value); });
+    return p;
+  }
+
+  function money(v) { return (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(1) + 'B'; }
+
+  function drawChart(res) {
+    var c = document.getElementById('chart');
+    var ctx = c.getContext('2d');
+    var w = c.width, h = c.height;
+    ctx.clearRect(0, 0, w, h);
+    var vals = res.pvs.concat([res.pvTv]);
+    var labels = ['Yr 1', 'Yr 2', 'Yr 3', 'Yr 4', 'Yr 5', 'Terminal'];
+    var max = Math.max.apply(null, vals) || 1;
+    var bw = w / (vals.length * 1.6);
+    ctx.font = '13px Arial';
+    ctx.textAlign = 'center';
+    vals.forEach(function (v, i) {
+      var x = 30 + i * (bw * 1.6);
+      var bh = (v / max) * (h - 60);
+      ctx.fillStyle = i === 5 ? '#c8a45c' : '#1b2a41';
+      ctx.fillRect(x, h - 30 - bh, bw, bh);
+      ctx.fillStyle = '#222';
+      ctx.fillText(labels[i], x + bw / 2, h - 10);
+      ctx.fillText(v.toFixed(0), x + bw / 2, h - 36 - bh);
+    });
+  }
+
+  function drawSens(p) {
+    var rates = [p.r - 2, p.r - 1, p.r, p.r + 1, p.r + 2];
+    var tgs = [p.tg - 1, p.tg - 0.5, p.tg, p.tg + 0.5, p.tg + 1];
+    var base = dcf(p, p.r, p.tg).ps;
+    var html = '<thead><tr><th>WACC \\ Terminal g</th>';
+    tgs.forEach(function (t) { html += '<th>' + t.toFixed(1) + '%</th>'; });
+    html += '</tr></thead><tbody>';
+    rates.forEach(function (r, i) {
+      html += '<tr><th>' + r.toFixed(1) + '%</th>';
+      tgs.forEach(function (t, j) {
+        if (t < 0 || r - t < 1) { html += '<td class="text-muted">n/a</td>'; return; }
+        var v = dcf(p, r, t).ps;
+        var bg = v >= base ? '#d6f0dc' : '#f7d9d9';
+        var cls = (i === 2 && j === 2) ? ' class="hit"' : '';
+        html += '<td' + cls + ' style="background:' + bg + ';color:#222">$' + v.toFixed(0) + '</td>';
+      });
+      html += '</tr>';
+    });
+    document.getElementById('sens').innerHTML = html + '</tbody>';
+  }
+
+  function update() {
+    var p = read();
+    ids.forEach(function (id) { document.getElementById(id + 'V').textContent = fmt[id](p[id]); });
+    var warn = document.getElementById('warn');
+    if (p.r - p.tg < 1) {
+      warn.textContent = 'The discount rate must be at least 1 point above terminal growth for the math to make sense. Adjust a slider.';
+      warn.classList.remove('d-none');
+      ['ps', 'ev', 'eq', 'tvs'].forEach(function (id) { document.getElementById(id).textContent = '—'; });
+      document.getElementById('sens').innerHTML = '';
+      return;
+    }
+    warn.classList.add('d-none');
+    var res = dcf(p, p.r, p.tg);
+    document.getElementById('ps').textContent = (res.ps < 0 ? '-$' : '$') + Math.abs(res.ps).toFixed(2);
+    document.getElementById('ev').textContent = money(res.ev);
+    document.getElementById('eq').textContent = money(res.eq);
+    document.getElementById('tvs').textContent = (res.pvTv / res.ev * 100).toFixed(0) + '%';
+    drawChart(res);
+    drawSens(p);
+  }
+
+  function setPreset(name) {
+    var s = presets[name];
+    ids.forEach(function (id) { el[id].value = s[id]; });
+    update();
+  }
+
+  ids.forEach(function (id) { el[id].addEventListener('input', update); });
+  document.querySelectorAll('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () { setPreset(b.getAttribute('data-preset')); });
+  });
+  setPreset('base');
+})();
+</script>
+</body>
+</html>
