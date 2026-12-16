@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400" role="img" aria-label="Illustration of a Utah mountain ridgeline at sunrise">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3a67"/>
+      <stop offset="0.55" stop-color="#e58f65"/>
+      <stop offset="1" stop-color="#f6d58e"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#sky)"/>
+  <circle cx="560" cy="210" r="46" fill="#fff3c4"/>
+  <polygon points="0,300 120,170 200,240 300,120 420,260 520,190 640,280 720,200 800,270 800,400 0,400" fill="#6b4f6b"/>
+  <polygon points="0,340 90,260 180,310 290,220 400,320 520,250 640,330 760,260 800,300 800,400 0,400" fill="#3f3556"/>
+  <polygon points="0,380 150,320 260,360 400,300 540,365 680,320 800,360 800,400 0,400" fill="#1e1c33"/>
+  <polygon points="300,120 270,152 292,146 300,160 312,146 330,152" fill="#ffffff" opacity="0.85"/>
+  <polygon points="120,170 98,196 116,190 124,204 136,192 148,196" fill="#ffffff" opacity="0.8"/>
+</svg>
